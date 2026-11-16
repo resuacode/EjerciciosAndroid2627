@@ -10,9 +10,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -20,7 +22,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import es.resuacode.todo.R
+import es.resuacode.todo.data.TodoItem
+import es.resuacode.todo.ui.utils.AlertBorrado
 import es.resuacode.todo.ui.utils.TodoTopAppBar
 
 
@@ -40,8 +43,11 @@ import es.resuacode.todo.ui.utils.TodoTopAppBar
 fun MainScreen(
     nuevaTarea: String?,
     tareaConsumida: () -> Unit,
-    onGoToAdd: () -> Unit
+    onGoToAdd: () -> Unit,
+    viewModel: MainScreenViewModel = viewModel()
 ) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
     Scaffold(
         topBar = { TodoTopAppBar() },
         floatingActionButton = {
@@ -54,13 +60,64 @@ fun MainScreen(
                 )
             }
         },
+        bottomBar = {
+            MainScreenBottomBar(
+                marcadas = uiState.totalMarcados,
+                mostrarDialogo = { txt, bool, item, all -> viewModel.mostrarDialogoBorrado(txt, bool, item, all) }
+            )
+        },
         modifier = Modifier.fillMaxSize()
     ) { innerPadding ->
         MainScreenContent(
             nuevaTarea = nuevaTarea,
             tareaConsumida = tareaConsumida,
             paddingValues = innerPadding,
+            uiState = uiState,
+            viewModel = viewModel
         )
+
+        if (uiState.showDeleteDialog) {
+            AlertBorrado(
+                message = uiState.messageBorrado,
+                onAccept = {
+                    viewModel.aceptarBorrado()
+                },
+                onDismissRequest = {
+                    viewModel.cancelarBorrado()
+                }
+            )
+        }
+    }
+}
+
+@Composable
+fun MainScreenBottomBar(
+    marcadas: Int,
+    mostrarDialogo: (String, Boolean, TodoItem?, Boolean) -> Unit,
+) {
+    BottomAppBar(
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        containerColor = MaterialTheme.colorScheme.primary,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceAround,
+        ) {
+            Text("Tareas completadas: $marcadas")
+            Button(
+                onClick = { mostrarDialogo("¿Borrar las tareas completadas?", true, null, true) },
+                enabled = marcadas > 0,
+                colors = ButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onTertiary,
+                    containerColor = MaterialTheme.colorScheme.tertiary,
+                    disabledContainerColor = MaterialTheme.colorScheme.inverseSurface,
+                    disabledContentColor = MaterialTheme.colorScheme.inverseOnSurface,
+                )
+            ) {
+                Text("Borrar todo")
+            }
+        }
     }
 }
 
@@ -69,11 +126,10 @@ fun MainScreenContent(
     nuevaTarea: String?,
     tareaConsumida: () -> Unit,
     paddingValues: PaddingValues,
-    viewModel: MainScreenViewModel = viewModel()
+    uiState: UiState,
+    viewModel: MainScreenViewModel,
 ) {
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
-
 
     // Reaccionar en caso de que llegue una nueva tarea
     LaunchedEffect(nuevaTarea) {
@@ -105,9 +161,8 @@ fun MainScreenContent(
                     cambiarCompletado = {
                         viewModel.cambiarCompletado(item = item)
                     },
-                    borrarItem = {
-                        viewModel.detele(item)
-                    }
+                    item = item,
+                    mostrarDialogo = { txt, bool, itemTarget, all -> viewModel.mostrarDialogoBorrado(txt, bool, itemTarget, all) }
                 )
             }
         }
@@ -119,7 +174,8 @@ fun ItemRow(
     todo: String,
     checked: Boolean,
     cambiarCompletado: (Boolean) -> Unit,
-    borrarItem: () -> Unit
+    item: TodoItem,
+    mostrarDialogo: (String, Boolean, TodoItem?, Boolean) -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -134,27 +190,37 @@ fun ItemRow(
             todo,
             modifier = Modifier
                 .padding(4.dp)
-                .weight(0.7f),
+                .weight(0.6f),
             color = MaterialTheme.colorScheme.onTertiary,
             textDecoration =
                 if (checked) TextDecoration.LineThrough
                 else TextDecoration.None,
-
-            )
+        )
         Row(
-            modifier = Modifier.weight(0.3f)
+            modifier = Modifier.weight(0.4f)
         ) {
+            IconButton(
+                onClick = {} // TODO
+            ) {
+                Icon(
+                    painterResource(R.drawable.edit),
+                    contentDescription = "edit icon",
+                    tint = MaterialTheme.colorScheme.onTertiary
+                )
+            }
             Checkbox(
                 checked = checked,
                 onCheckedChange = cambiarCompletado
             )
             IconButton(
-                onClick = { borrarItem() }
+                onClick = { mostrarDialogo("¿Borrar la tarea \"$todo\"?", true, item, false) }
             ) {
-                Icon(painterResource(R.drawable.delete), contentDescription = "add icon")
+                Icon(
+                    painterResource(R.drawable.delete),
+                    contentDescription = "delete icon",
+                    tint = MaterialTheme.colorScheme.onTertiary
+                    )
             }
-            //PDTE añadir botones acciones
         }
     }
 }
-

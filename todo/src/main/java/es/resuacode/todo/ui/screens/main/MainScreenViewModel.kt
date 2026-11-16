@@ -13,7 +13,11 @@ import kotlinx.coroutines.flow.update
 
 data class UiState(
     val todoList : List<TodoItem> = listOf<TodoItem>(),
-    // val newItemText : String = "" // esto ahora está en el viewModel de add
+    val totalMarcados : Int = 0,
+    val showDeleteDialog: Boolean = false,
+    val messageBorrado: String = "",
+    val itemToDelete: TodoItem? = null,
+    val isDeleteAll: Boolean = false
 )
 
 class MainScreenViewModel : ViewModel() {
@@ -22,6 +26,7 @@ class MainScreenViewModel : ViewModel() {
 
     init {
         _uiState.value = _uiState.value.copy(todoList = todoIniciales)
+        totalMarcadas()
     }
 
     /*
@@ -54,6 +59,7 @@ class MainScreenViewModel : ViewModel() {
 
     fun detele(item: TodoItem) {
         _uiState.value = _uiState.value.copy(todoList = _uiState.value.todoList.toMutableStateList().apply { remove(item) })
+        totalMarcadas()
     }
 
     fun cambiarCompletado(item: TodoItem) {
@@ -66,5 +72,41 @@ class MainScreenViewModel : ViewModel() {
                     }
                 }
             )
+        totalMarcadas()
+    }
+
+    fun mostrarDialogoBorrado(message: String, mostrar: Boolean, item: TodoItem? = null, deleteAll: Boolean = false) {
+        _uiState.value = _uiState.value.copy(
+            messageBorrado = message,
+            showDeleteDialog = mostrar,
+            itemToDelete = item,
+            isDeleteAll = deleteAll
+        )
+    }
+
+    fun aceptarBorrado() {
+        if (_uiState.value.isDeleteAll) {
+            borrarMarcados()
+        } else {
+            _uiState.value.itemToDelete?.let {
+                detele(it)
+            }
+        }
+        mostrarDialogoBorrado("", false)
+    }
+
+    fun cancelarBorrado() {
+        mostrarDialogoBorrado("", false)
+    }
+
+    fun totalMarcadas() {
+        _uiState.value = _uiState.value.copy(totalMarcados = _uiState.value.todoList.count { it.completado })
+    }
+
+    fun borrarMarcados() {
+        _uiState.value = _uiState.value.copy(
+            todoList = _uiState.value.todoList.filter { !it.completado }
+        )
+        totalMarcadas()
     }
 }
