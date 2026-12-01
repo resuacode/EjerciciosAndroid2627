@@ -11,7 +11,9 @@
             <option value="$PROJECT_DIR$" />
             <option value="$PROJECT_DIR$/app" />
             <option value="$PROJECT_DIR$/calculadora" />
+            <option value="$PROJECT_DIR$/lifecycle" />
             <option value="$PROJECT_DIR$/listas" />
+            <option value="$PROJECT_DIR$/media" />
             <option value="$PROJECT_DIR$/navigation" />
             <option value="$PROJECT_DIR$/todo" />
           </set>
